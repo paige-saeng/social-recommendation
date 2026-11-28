@@ -51,12 +51,17 @@ SHARED_MODELS = [f"{kind}_{group}" for kind in ("logreg", "hgb") for group in FE
 KEYS = ["platform", "ego", "alter", "circle"]
 
 
-def make_model(kind: str, random_state: int):
-    """An untrained model of the given kind."""
+def make_model(kind: str, random_state: int, balanced: bool = True):
+    """An untrained model of the given kind.
+
+    balanced=False leaves the classes unweighted, so predict_proba stays close to a real
+    probability. Task B multiplies Task A scores, so it uses unweighted models.
+    """
+    class_weight = "balanced" if balanced else None
     if kind == "logreg":
         return make_pipeline(
             StandardScaler(),
-            LogisticRegression(C=1.0, class_weight="balanced", max_iter=2000),
+            LogisticRegression(C=1.0, class_weight=class_weight, max_iter=2000),
         )
     if kind == "hgb":
         return HistGradientBoostingClassifier(
@@ -66,7 +71,7 @@ def make_model(kind: str, random_state: int):
             min_samples_leaf=50,
             l2_regularization=1.0,
             early_stopping=False,  # its built-in split would mix rows of the same ego
-            class_weight="balanced",
+            class_weight=class_weight,
             random_state=random_state,
         )
     raise ValueError(f"unknown model kind {kind!r}")
@@ -81,14 +86,14 @@ def training_rows(X: pd.DataFrame, labeled_only: bool = False) -> pd.DataFrame:
 
 
 def fit_shared(X: pd.DataFrame, random_state: int, labeled_only: bool = False,
-               names: list[str] | None = None) -> dict:
+               names: list[str] | None = None, balanced: bool = True) -> dict:
     """Train each shared model on the fit rows. Returns {name: fitted model}."""
     train = training_rows(X, labeled_only)
     fitted = {}
     for name in names or SHARED_MODELS:
         kind, group = name.split("_", 1)
         cols = FEATURE_GROUPS[group]
-        fitted[name] = make_model(kind, random_state).fit(train[cols], train["y"])
+        fitted[name] = make_model(kind, random_state, balanced).fit(train[cols], train["y"])
     return fitted
 
 
@@ -165,7 +170,28 @@ def best_threshold(y: np.ndarray, score: np.ndarray) -> float:
     return float(thresholds[np.argmax(f1[:-1])])
 
 
-def tune_thresholds(scored: pd.DataFrame, models: list[str]) -> dict[str, float]:
-    """One global threshold per model, chosen on the holdout rows of val egos."""
+def tune_thresholds(scored: pd.DataFrame, models: list[str],
+                    per_platform: bool = False) -> dict[str, dict[str, float]]:
+    """Thresholds chosen on the holdout rows of val egos: {model: {platform: threshold}}.
+
+    per_platform=False gives one global threshold per model, repeated for every platform.
+    per_platform=True tunes each platform on its own val egos. Twitter and Google+ have far
+    more rows than Facebook, so a global threshold mostly fits them.
+    """
     val = scored[(scored["split"] == "val") & (scored["role"] == "holdout")]
-    return {m: best_threshold(val["y"].to_numpy(), val[m].to_numpy()) for m in models}
+    platforms = sorted(scored["platform"].unique())
+    out = {}
+    for m in models:
+        if per_platform:
+            out[m] = {p: best_threshold(v["y"].to_numpy(), v[m].to_numpy())
+                      for p, v in val.groupby("platform")}
+        else:
+            t = best_threshold(val["y"].to_numpy(), val[m].to_numpy())
+            out[m] = {p: t for p in platforms}
+    return out
+
+
+def predict(scored: pd.DataFrame, model: str, thresholds: dict[str, dict[str, float]]) -> np.ndarray:
+    """0/1 circle predictions for every row: score >= the row's platform threshold."""
+    cutoff = scored["platform"].map(thresholds[model]).to_numpy()
+    return (scored[model].to_numpy() >= cutoff).astype(np.int8)

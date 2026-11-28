@@ -48,7 +48,7 @@ import numpy as np
 import pandas as pd
 
 from snap_ego import Ego, adjacency, membership
-from splits import SplitConfig, alter_roles
+from splits import SplitConfig, alter_roles, hide_edges
 
 GRAPH_FEATURES = [
     "log_degree", "has_seed_nbr", "nbr_count", "nbr_frac", "nbr_seed_frac", "nbr_lift",
@@ -253,19 +253,23 @@ def build_task_a(
     splits: pd.DataFrame,
     min_circle_size: int,
     cfg: SplitConfig,
+    hide_links: bool = False,
 ) -> pd.DataFrame:
     """The Task A table for every kept ego, for one split config.
 
     `splits` is the output of splits.ego_split for the same config. The `alter_labeled`
     column marks alters in at least one circle, for the labeled-only check. It comes from
     the true labels, so it is not a model input.
+
+    hide_links=True builds the graph features from the graph with Task B's hidden links
+    removed (splits.hide_edges), so a Task A model trained on it can feed Task B.
     """
     split_of = {(r.platform, r.ego): r.split for r in splits.itertuples()}
-    frames = [
-        ego_rows(ego, split_of[(platform, ego.ego_id)], min_circle_size, cfg)
-        for platform, egos in egos_by_platform.items()
-        for ego in egos
-    ]
+    frames = []
+    for platform, egos in egos_by_platform.items():
+        for ego in egos:
+            A = hide_edges(ego, cfg)[0] if hide_links else None
+            frames.append(ego_rows(ego, split_of[(platform, ego.ego_id)], min_circle_size, cfg, A))
     return pd.concat(frames, ignore_index=True)
 
 
