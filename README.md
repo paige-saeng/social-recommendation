@@ -26,13 +26,19 @@ Twitter, and Google+. The task is to predict which of an ego's circles an alter 
 
    The `data/` folder is excluded from git. Don't commit the raw data.
 
-## Run the preprocessing and EDA
+## Run the notebook
 
-Open `notebooks/workbook.ipynb` and run the cells in order. Every cutoff is set in the `CFG`
-cell, so changing a cutoff and rerunning updates all results.
+Open `notebooks/workbook.ipynb` and run the cells in order. It has one part per report section:
 
-The notebook writes the processed alter table to `outputs/alter_labels.csv`. Modeling notebooks
-can load that file directly.
+- **Section 2 (preprocessing and EDA):** every cutoff is set in the `CFG` cell, so changing a
+  cutoff and rerunning updates all results. It writes the processed alter table to
+  `outputs/alter_labels.csv`.
+- **Section 3 (modeling):** Task A (circle prediction) and Task B (link recommendation), each
+  over 5 random splits. It reloads the data itself, so it can be rerun from its own setup cell.
+  It writes the predictions Section 4 evaluates to `outputs/` (`task_a_predictions.parquet`,
+  `task_a_thresholds.json`, `task_b_ranks.parquet`, `task_b_top10.parquet`).
+
+A full run takes about 20 minutes and needs about 5 GB of memory, almost all of it in Section 3.
 
 ## Export the notebook as HTML (for the submission)
 
@@ -45,7 +51,11 @@ jupyter nbconvert --to html notebooks/workbook.ipynb --output workbook.html
 | Path | Contents |
 | --- | --- |
 | `src/snap_ego.py` | Loaders, consistency checks, preprocessing, and EDA helpers |
-| `notebooks/workbook.ipynb` | Preprocessing and exploratory analysis, with explanations |
+| `src/splits.py` | Train/validation/test ego split, seed and holdout alters, hidden links (shared by Sections 3 and 4) |
+| `src/features.py` | Task A features for each (alter, circle) pair |
+| `src/models.py` | Task A baselines, models, and thresholds |
+| `src/linkpred.py` | Task B link recommendation |
+| `notebooks/workbook.ipynb` | The report notebook: preprocessing and EDA (Section 2), modeling (Section 3) |
 | `data/` | Raw SNAP files (not committed) |
 | `outputs/` | Generated tables (not committed) |
 

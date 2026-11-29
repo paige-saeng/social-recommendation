@@ -246,9 +246,11 @@ def profile_separation(ego: Ego, M: np.ndarray) -> float:
     For each circle, take each feature's mean among members minus its mean among
     non-members, then average the absolute gaps. Near zero means profiles do not
     separate the circle; larger values mean they do. Returns NaN if no circle has
-    both members and non-members.
+    both members and non-members, or if the ego has no profile features.
     """
     F = ego.features.values.astype(float)
+    if F.shape[1] == 0:  # a few Google+ egos have an empty featnames file
+        return np.nan
     gaps = []
     for j in range(M.shape[1]):
         member = M[:, j]
