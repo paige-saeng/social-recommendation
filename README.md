@@ -55,6 +55,9 @@ jupyter nbconvert --to html notebooks/workbook.ipynb --output workbook.html
 | `src/features.py` | Task A features for each (alter, circle) pair |
 | `src/models.py` | Task A baselines, models, and thresholds |
 | `src/linkpred.py` | Task B link recommendation |
+| `src/eval_metrics.py` | Metric definitions: Task A (F1, Hamming, AUC, subset accuracy) and Task B (ranking metrics from hidden-link ranks) |
+| `src/evaluation.py` | Section 4 protocol: loads the Section 3 files, per-split tables, mean ± std, paired per-ego tests, degree and circle-size breakdowns, checks against Section 3 |
+| `src/eval_plots.py` | Plot helpers for Section 4 |
 | `notebooks/workbook.ipynb` | The report notebook: preprocessing and EDA (Section 2), modeling (Section 3) |
 | `data/` | Raw SNAP files (not committed) |
 | `outputs/` | Generated tables (not committed) |
